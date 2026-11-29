@@ -21,6 +21,8 @@ const store = require('./store.cjs');
 
 const COLECCION = 'entradas';
 const ARCHIVO = path.join(store.ROOT, 'glosario.md');
+// El mismo glosario para los agentes de BlackCode, que lo leen al empezar cada turno.
+const ARCHIVO_AGENTES = path.join(store.ROOT, 'glosario-agentes.md');
 
 /** Para comparar y buscar: sin tildes, sin mayúsculas, sin espacios de más. */
 function plegar(s) {
@@ -49,9 +51,16 @@ function normalizar(e) {
 
 const orden = (a, b) => a.expresion.localeCompare(b.expresion, 'es', { sensitivity: 'base' });
 
-function renderizar(entradas) {
+/**
+ * El glosario en markdown. `para: 'claude-code'` (el de siempre) lleva cómo
+ * anotar con el CLI; `para: 'agentes'` es el que leen otras apps (los agentes
+ * de BlackCode): las mismas entradas, sin el comentario de «generado» y sin
+ * la línea del CLI, que esos agentes no tienen por dónde correr.
+ */
+function renderizar(entradas, { para = 'claude-code' } = {}) {
   const lista = entradas.map(normalizar).filter((e) => e.expresion && e.significa).sort(orden);
   const pendientes = lista.filter((e) => !e.confirmada).length;
+  const agentes = para === 'agentes';
 
   const renglon = (e) => {
     // Sin punto final, el «Ej.:» quedaba pegado al significado y se leía como
@@ -65,32 +74,41 @@ function renderizar(entradas) {
   };
 
   return [
-    '<!-- Generado por Idiolect (S:\\tools\\Idiolect). No editar a mano: se reescribe en cada guardado. -->',
+    ...(agentes ? [] : ['<!-- Generado por Idiolect (S:\\tools\\Idiolect). No editar a mano: se reescribe en cada guardado. -->']),
     '# Idiolect: cómo habla Fran',
     '',
     'Expresiones, abreviaturas y códigos propios de Fran. Sirven para entenderlo, no para imitarlo.',
     pendientes
-      ? `Las marcadas _sin confirmar_ (${pendientes}) son borradores de Claude que Fran todavía no revisó: usalas con reserva.`
+      ? `Las marcadas _sin confirmar_ (${pendientes}) son borradores${agentes ? '' : ' de Claude'} que Fran todavía no revisó: usalas con reserva.`
       : 'Todas las entradas están confirmadas por Fran.',
-    'Si notás una expresión suya que no está, proponele sumarla. Se anota con',
-    '`node S:\\tools\\Idiolect\\tools\\anotar.cjs --expresion "…" --significa "…"` (con `--ayuda` están todas las opciones).',
+    ...(agentes ? [] : [
+      'Si notás una expresión suya que no está, proponele sumarla. Se anota con',
+      '`node S:\\tools\\Idiolect\\tools\\anotar.cjs --expresion "…" --significa "…"` (con `--ayuda` están todas las opciones).',
+    ]),
     '',
     ...lista.map(renglon),
     '',
   ].join('\n');
 }
 
-/** Regenera glosario.md desde lo que hay en disco. Devuelve la ruta y cuántas entradas escribió. */
-async function exportar() {
-  const entradas = await store.collection(COLECCION).list();
-  const texto = renderizar(entradas);
-  await fsp.mkdir(path.dirname(ARCHIVO), { recursive: true });
-  // Mismo camino atómico que el resto de los datos: el CLI y la app pueden
-  // exportar a la vez, y un glosario truncado lo leería Claude tal cual.
-  const tmp = `${ARCHIVO}.${process.pid}.${Date.now()}.tmp`;
+/** Escribe por el camino atómico de siempre: el CLI y la app pueden exportar a la vez, y un glosario truncado se leería tal cual. */
+async function escribir(archivo, texto) {
+  await fsp.mkdir(path.dirname(archivo), { recursive: true });
+  const tmp = `${archivo}.${process.pid}.${Date.now()}.tmp`;
   await fsp.writeFile(tmp, texto, 'utf8');
-  await store.renameWithRetry(tmp, ARCHIVO);
-  return { archivo: ARCHIVO, total: entradas.length };
+  await store.renameWithRetry(tmp, archivo);
 }
 
-module.exports = { COLECCION, ARCHIVO, plegar, normalizar, renderizar, exportar };
+/**
+ * Regenera los dos glosarios desde lo que hay en disco: glosario.md (el que
+ * importa el CLAUDE.md global) y glosario-agentes.md (el que leen los agentes
+ * de BlackCode). Devuelve la ruta del primero y cuántas entradas escribió.
+ */
+async function exportar() {
+  const entradas = await store.collection(COLECCION).list();
+  await escribir(ARCHIVO, renderizar(entradas));
+  await escribir(ARCHIVO_AGENTES, renderizar(entradas, { para: 'agentes' }));
+  return { archivo: ARCHIVO, agentes: ARCHIVO_AGENTES, total: entradas.length };
+}
+
+module.exports = { COLECCION, ARCHIVO, ARCHIVO_AGENTES, plegar, normalizar, renderizar, exportar };

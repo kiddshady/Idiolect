@@ -43,6 +43,15 @@ ok('el borrador lleva su marca', lineas[0].endsWith('_sin confirmar_'));
 ok('la confirmada no', !lineas[1].includes('sin confirmar'));
 ok('ejemplo y etiquetas en la línea', lineas[0].includes('Ej.: «daleee arrancá».') && lineas[0].includes('[ritmo]'));
 ok('el encabezado cuenta los pendientes', md.includes('_sin confirmar_ (1)'));
+ok('el de Claude Code dice cómo anotar', md.includes('anotar.cjs') && md.startsWith('<!-- Generado'));
+
+const paraAgentes = g.renderizar([
+  { expresion: 'vamos viendo', significa: 'Ajustamos sobre la marcha.', confirmada: true },
+  { expresion: 'Arrancá', significa: 'Empezá.', ejemplo: 'daleee arrancá', etiquetas: ['ritmo'] },
+], { para: 'agentes' });
+const lineasAgentes = paraAgentes.split('\n').filter((l) => l.startsWith('- **'));
+ok('el de los agentes trae las mismas líneas', JSON.stringify(lineasAgentes) === JSON.stringify(lineas), JSON.stringify(lineasAgentes));
+ok('el de los agentes no habla del CLI ni de Claude', !paraAgentes.includes('anotar.cjs') && !paraAgentes.includes('Claude') && !paraAgentes.includes('<!--'));
 
 console.log('\n3. Anotar por línea de comandos');
 const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'tools', 'anotar.cjs'), ...args],
@@ -50,6 +59,8 @@ const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'tools'
 cli('--expresion', 'holis', '--significa', 'Saludo relajado.', '--etiquetas', 'saludo');
 let archivo = fs.readFileSync(path.join(DIR, 'glosario.md'), 'utf8');
 ok('anota y regenera glosario.md', archivo.includes('- **holis** — Saludo relajado. [saludo] _sin confirmar_'));
+const deAgentes = fs.readFileSync(path.join(DIR, 'glosario-agentes.md'), 'utf8');
+ok('y regenera también glosario-agentes.md', deAgentes.includes('- **holis** — Saludo relajado. [saludo] _sin confirmar_') && !deAgentes.includes('anotar.cjs'));
 cli('--expresion', 'Holis', '--ejemplo', 'holis CC', '--confirmada');
 const todas = fs.readdirSync(path.join(DIR, 'entradas'));
 archivo = fs.readFileSync(path.join(DIR, 'glosario.md'), 'utf8');

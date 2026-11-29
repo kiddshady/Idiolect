@@ -35,7 +35,9 @@ campos que pases. Si la app está abierta, la lista se actualiza sola.
 
 ## Datos
 
-Un archivo JSON por expresión en `data/entradas/`, más el `glosario.md` generado. La
+Un archivo JSON por expresión en `data/entradas/`, más los dos glosarios generados:
+`glosario.md`, para Claude Code, y `glosario-agentes.md`, el mismo sin las
+instrucciones del CLI, para los agentes de BlackCode (se elige en su Settings). La
 carpeta es fija (`S:\tools\Idiolect\data`) para que la app instalada, el código fuente
 y el CLI escriban en el mismo lugar; se cambia con la variable de entorno
 `IDIOLECT_DATA`. Si editás un JSON a mano, la app lo detecta y regenera el glosario.
